@@ -1,0 +1,323 @@
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  #launcher { font-family: var(--font-sans); padding: 1rem 0; }
+  .top-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; }
+  .top-bar h2 { font-size: 18px; font-weight: 500; color: var(--color-text-primary); }
+  .add-btn {
+    background: var(--color-text-primary); color: var(--color-background-primary);
+    border: none; border-radius: var(--border-radius-md);
+    padding: 7px 16px; font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .add-btn:hover { opacity: 0.75; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px;
+  }
+  .game-card {
+    background: var(--color-background-primary);
+    border: 0.5px solid var(--color-border-tertiary);
+    border-radius: var(--border-radius-lg);
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.1s;
+    position: relative;
+  }
+  .game-card:hover { border-color: var(--color-border-primary); transform: translateY(-2px); }
+  .game-card:active { transform: scale(0.98); }
+  .card-thumb {
+    width: 100%; aspect-ratio: 16/10;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px;
+  }
+  .card-info { padding: 10px 12px 12px; }
+  .card-title { font-size: 13px; font-weight: 500; color: var(--color-text-primary); margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card-tag { font-size: 11px; color: var(--color-text-secondary); }
+  .card-del {
+    position: absolute; top: 6px; right: 6px;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: rgba(0,0,0,0.45); border: none;
+    color: #fff; font-size: 12px; line-height: 22px; text-align: center;
+    cursor: pointer; opacity: 0; transition: opacity 0.15s;
+  }
+  .game-card:hover .card-del { opacity: 1; }
+  .card-del:hover { background: rgba(200,50,50,0.85); }
+  .play-badge {
+    position: absolute; bottom: 40px; left: 0; right: 0;
+    text-align: center; font-size: 11px; font-weight: 500;
+    color: #fff; background: rgba(0,0,0,0.5);
+    padding: 4px 0; opacity: 0; transition: opacity 0.15s;
+  }
+  .game-card:hover .play-badge { opacity: 1; }
+  .empty-state {
+    grid-column: 1/-1; text-align: center;
+    padding: 3rem 1rem; color: var(--color-text-secondary); font-size: 14px;
+  }
+  .modal-bg {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.5); z-index: 100;
+    align-items: center; justify-content: center;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--color-background-primary);
+    border: 0.5px solid var(--color-border-secondary);
+    border-radius: var(--border-radius-lg);
+    padding: 1.5rem; width: 380px; max-width: 92vw;
+  }
+  .modal h3 { font-size: 16px; font-weight: 500; margin-bottom: 1.25rem; color: var(--color-text-primary); }
+  .field { margin-bottom: 1rem; }
+  .field label { display: block; font-size: 12px; color: var(--color-text-secondary); margin-bottom: 5px; }
+  .field input, .field textarea, .field select {
+    width: 100%; font-size: 13px;
+  }
+  .field textarea { height: 80px; resize: vertical; font-family: var(--font-mono); font-size: 12px; }
+  .emoji-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .emoji-opt {
+    width: 36px; height: 36px; border-radius: var(--border-radius-md);
+    border: 0.5px solid var(--color-border-tertiary);
+    background: var(--color-background-secondary);
+    font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: border-color 0.15s;
+  }
+  .emoji-opt.sel { border: 2px solid var(--color-border-info); }
+  .bg-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .bg-opt {
+    width: 36px; height: 36px; border-radius: var(--border-radius-md);
+    border: 2px solid transparent; cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .bg-opt.sel { border-color: var(--color-border-info); }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1.25rem; }
+  .btn-cancel {
+    background: transparent; border: 0.5px solid var(--color-border-secondary);
+    border-radius: var(--border-radius-md); padding: 7px 16px;
+    font-size: 13px; cursor: pointer; color: var(--color-text-primary);
+  }
+  .btn-save {
+    background: var(--color-text-primary); color: var(--color-background-primary);
+    border: none; border-radius: var(--border-radius-md);
+    padding: 7px 16px; font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .btn-save:hover { opacity: 0.75; }
+  .game-overlay {
+    display: none; position: fixed; inset: 0;
+    background: #000; z-index: 200; flex-direction: column;
+  }
+  .game-overlay.open { display: flex; }
+  .overlay-bar {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 16px;
+    background: #111; border-bottom: 1px solid #333;
+    flex-shrink: 0;
+  }
+  .overlay-bar span { font-size: 14px; font-weight: 500; color: #eee; }
+  .close-game {
+    background: #333; border: none; color: #eee; font-size: 13px;
+    padding: 5px 12px; border-radius: 6px; cursor: pointer; margin-left: auto;
+  }
+  .close-game:hover { background: #555; }
+  .game-frame { flex: 1; border: none; width: 100%; display: block; }
+  .tab-bar { display: flex; gap: 4px; margin-bottom: 1rem; border-bottom: 0.5px solid var(--color-border-tertiary); padding-bottom: 0; }
+  .tab {
+    padding: 6px 14px; font-size: 13px; cursor: pointer;
+    color: var(--color-text-secondary); border-bottom: 2px solid transparent;
+    background: none; border-top: none; border-left: none; border-right: none;
+    transition: color 0.15s;
+  }
+  .tab.active { color: var(--color-text-primary); border-bottom-color: var(--color-text-primary); font-weight: 500; }
+  .search-wrap { position: relative; margin-bottom: 1.25rem; }
+  .search-wrap input { width: 100%; padding-left: 28px; }
+  .search-icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--color-text-secondary); font-size: 13px; pointer-events: none; }
+</style>
+
+<div id="launcher">
+  <div class="top-bar">
+    <h2>Mi biblioteca de juegos</h2>
+    <button class="add-btn" onclick="openModal()">+ Añadir juego</button>
+  </div>
+
+  <div class="search-wrap">
+    <span class="search-icon">&#128269;</span>
+    <input type="text" placeholder="Buscar juego..." oninput="renderGrid(this.value)" id="search" />
+  </div>
+
+  <div class="tab-bar" id="tabs"></div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <h3 id="modal-title">Añadir juego</h3>
+    <div class="field">
+      <label>Nombre del juego</label>
+      <input type="text" id="inp-name" placeholder="Ej: Snake" maxlength="40" />
+    </div>
+    <div class="field">
+      <label>Icono</label>
+      <div class="emoji-row" id="emoji-row"></div>
+    </div>
+    <div class="field">
+      <label>Color de fondo</label>
+      <div class="bg-row" id="bg-row"></div>
+    </div>
+    <div class="field">
+      <label>Categoría</label>
+      <select id="inp-cat">
+        <option>Acción</option><option>Puzzle</option><option>Arcade</option>
+        <option>Aventura</option><option>Estrategia</option><option>Otro</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Código HTML del juego</label>
+      <textarea id="inp-html" placeholder="Pega aquí el HTML completo de tu juego..."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+      <button class="btn-save" onclick="saveGame()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="game-overlay" id="game-overlay">
+  <div class="overlay-bar">
+    <span id="overlay-title">Juego</span>
+    <button class="close-game" onclick="closeGame()">&#10005; Cerrar</button>
+  </div>
+  <iframe class="game-frame" id="game-frame" sandbox="allow-scripts allow-same-origin"></iframe>
+</div>
+
+<script>
+const EMOJIS = ['🎮','🕹️','👾','🐍','🏓','💣','🚀','🧩','🃏','⚽','🏆','🎯','🌟','🔮','🦊'];
+const BG_COLORS = ['#1a1a2e','#16213e','#0f3460','#533483','#2d6a4f','#1b4332','#6b3a3a','#4a1942','#1a3a4a','#3d2c00'];
+const CAT_COLORS = {
+  'Acción':'#E24B4A','Puzzle':'#378ADD','Arcade':'#639922','Aventura':'#BA7517','Estrategia':'#533483','Otro':'#5F5E5A'
+};
+
+let games = [], editIdx = null, selEmoji = EMOJIS[0], selBg = BG_COLORS[0], activeTab = 'Todos';
+
+function initModal() {
+  const er = document.getElementById('emoji-row');
+  er.innerHTML = EMOJIS.map((e,i) => `<button class="emoji-opt${i===0?' sel':''}" onclick="pickEmoji(this,'${e}')">${e}</button>`).join('');
+  const br = document.getElementById('bg-row');
+  br.innerHTML = BG_COLORS.map((c,i) => `<button class="bg-opt${i===0?' sel':''}" style="background:${c}" onclick="pickBg(this,'${c}')"></button>`).join('');
+}
+
+function pickEmoji(el, e) {
+  selEmoji = e;
+  document.querySelectorAll('.emoji-opt').forEach(b => b.classList.remove('sel'));
+  el.classList.add('sel');
+}
+function pickBg(el, c) {
+  selBg = c;
+  document.querySelectorAll('.bg-opt').forEach(b => b.classList.remove('sel'));
+  el.classList.add('sel');
+}
+
+function openModal(idx) {
+  editIdx = idx !== undefined ? idx : null;
+  document.getElementById('modal-title').textContent = editIdx !== null ? 'Editar juego' : 'Añadir juego';
+  if (editIdx !== null) {
+    const g = games[editIdx];
+    document.getElementById('inp-name').value = g.name;
+    document.getElementById('inp-cat').value = g.cat;
+    document.getElementById('inp-html').value = g.html;
+    selEmoji = g.emoji; selBg = g.bg;
+    document.querySelectorAll('.emoji-opt').forEach(b => { b.classList.toggle('sel', b.textContent === selEmoji); });
+    document.querySelectorAll('.bg-opt').forEach(b => { b.classList.toggle('sel', b.style.background === selBg || b.getAttribute('onclick').includes(selBg)); });
+  } else {
+    document.getElementById('inp-name').value = '';
+    document.getElementById('inp-cat').value = 'Acción';
+    document.getElementById('inp-html').value = '';
+    selEmoji = EMOJIS[0]; selBg = BG_COLORS[0];
+    document.querySelectorAll('.emoji-opt').forEach((b,i) => b.classList.toggle('sel', i===0));
+    document.querySelectorAll('.bg-opt').forEach((b,i) => b.classList.toggle('sel', i===0));
+  }
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+function closeModal() { document.getElementById('modal-bg').classList.remove('open'); }
+
+function saveGame() {
+  const name = document.getElementById('inp-name').value.trim();
+  const html = document.getElementById('inp-html').value.trim();
+  if (!name) { document.getElementById('inp-name').focus(); return; }
+  const g = { name, emoji: selEmoji, bg: selBg, cat: document.getElementById('inp-cat').value, html };
+  if (editIdx !== null) { games[editIdx] = g; } else { games.push(g); }
+  closeModal(); renderTabs(); renderGrid(document.getElementById('search').value);
+}
+
+function deleteGame(idx) {
+  games.splice(idx, 1);
+  renderTabs(); renderGrid(document.getElementById('search').value);
+}
+
+function playGame(idx) {
+  const g = games[idx];
+  document.getElementById('overlay-title').textContent = g.emoji + ' ' + g.name;
+  document.getElementById('game-frame').srcdoc = g.html;
+  document.getElementById('game-overlay').classList.add('open');
+}
+
+function closeGame() {
+  document.getElementById('game-overlay').classList.remove('open');
+  document.getElementById('game-frame').srcdoc = '';
+}
+
+function renderTabs() {
+  const cats = ['Todos', ...new Set(games.map(g => g.cat))];
+  if (!cats.includes(activeTab)) activeTab = 'Todos';
+  document.getElementById('tabs').innerHTML = cats.map(c =>
+    `<button class="tab${c===activeTab?' active':''}" onclick="setTab('${c}')">${c}${c!=='Todos'?` <span style="font-size:11px;color:var(--color-text-secondary)">${games.filter(g=>g.cat===c).length}</span>`:''}</button>`
+  ).join('');
+}
+
+function setTab(cat) { activeTab = cat; renderTabs(); renderGrid(document.getElementById('search').value); }
+
+function renderGrid(q) {
+  q = (q||'').toLowerCase();
+  const filtered = games.filter((g,i) => {
+    const matchCat = activeTab === 'Todos' || g.cat === activeTab;
+    const matchQ = !q || g.name.toLowerCase().includes(q) || g.cat.toLowerCase().includes(q);
+    return matchCat && matchQ;
+  });
+  const grid = document.getElementById('grid');
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty-state">${games.length ? 'No se encontraron juegos' : 'Todavía no hay juegos.<br>Pulsa <strong>+ Añadir juego</strong> para empezar.'}</div>`;
+    return;
+  }
+  grid.innerHTML = filtered.map((g) => {
+    const idx = games.indexOf(g);
+    const tagColor = CAT_COLORS[g.cat] || '#888';
+    return `
+      <div class="game-card" onclick="playGame(${idx})">
+        <div class="card-thumb" style="background:${g.bg}">${g.emoji}</div>
+        <div class="play-badge">&#9654; Jugar</div>
+        <button class="card-del" onclick="event.stopPropagation();deleteGame(${idx})">&#10005;</button>
+        <div class="card-info">
+          <div class="card-title">${g.name}</div>
+          <div class="card-tag" style="color:${tagColor}">${g.cat}</div>
+        </div>
+      </div>`;
+  }).join('');
+
+  grid.querySelectorAll('.game-card').forEach((el, i) => {
+    el.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      const idx = games.indexOf(filtered[i]);
+      openModal(idx);
+    });
+  });
+}
+
+initModal();
+renderTabs();
+renderGrid('');
+
+document.getElementById('modal-bg').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+</script>
